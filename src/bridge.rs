@@ -28,14 +28,22 @@ pub enum ManifestSource {
 /// Extract and resolve the manifest reference from a WebVTT file.
 ///
 /// A `data:application/c2pa;base64,...` reference is decoded to
-/// [`ManifestSource::Embedded`]; any other reference is returned verbatim as
-/// [`ManifestSource::Url`].
+/// [`ManifestSource::Embedded`]. Any other `data:` URI (a different media type
+/// or encoding) is rejected with [`Error::MalformedReference`], so the asset is
+/// treated as if no manifests were located; every other reference is returned
+/// verbatim as [`ManifestSource::Url`].
 pub fn extract_manifest_source(text: &str) -> Result<ManifestSource, Error> {
     let reference = extract_manifest(text)?.reference;
     match reference.strip_prefix(DATA_URI_PREFIX) {
         Some(b64) => {
             let bytes = codec::decode(b64).map_err(|e| Error::MalformedReference(e.to_string()))?;
             Ok(ManifestSource::Embedded(bytes))
+        }
+        None if reference
+            .get(..5)
+            .is_some_and(|scheme| scheme.eq_ignore_ascii_case("data:")) =>
+        {
+            Err(Error::MalformedReference(reference))
         }
         None => Ok(ManifestSource::Url(reference)),
     }
@@ -85,6 +93,29 @@ mod tests {
             extract_manifest_source(&vtt).unwrap(),
             ManifestSource::Embedded(store.to_vec())
         );
+    }
+
+    /// A `data:` URI that is not `application/c2pa` with base64 encoding is not
+    /// an external URL to fetch; the asset has no locatable manifest.
+    #[test]
+    fn data_uri_with_wrong_media_type_or_encoding_is_rejected() {
+        for reference in [
+            "data:text/plain;base64,Zm9v",
+            "data:application/c2pa,Zm9v",
+            "data:application/json;base64,Zm9v",
+            "DATA:text/plain;charset=utf-8,hello",
+        ] {
+            let vtt = format!(
+                "WEBVTT\n\nNOTE -----BEGIN C2PA MANIFEST----- {reference} -----END C2PA MANIFEST-----\n"
+            );
+            assert!(
+                matches!(
+                    extract_manifest_source(&vtt),
+                    Err(Error::MalformedReference(_))
+                ),
+                "accepted {reference}"
+            );
+        }
     }
 
     #[test]

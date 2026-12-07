@@ -9,7 +9,7 @@
 //! with it using the fixed ASCII armour delimiters
 //! (`-----BEGIN C2PA MANIFEST-----` / `-----END C2PA MANIFEST-----`) inside a
 //! single-line `NOTE` comment placed immediately after the `WEBVTT` signature,
-//! as specified by the C2PA structured text embedding section. Placement after
+//! as described by the C2PA structured text embedding section. Placement after
 //! the signature (rather than at the start of the file) is what makes this
 //! WebVTT-specific: the `WEBVTT` line is a reserved header that must come first.
 //!
@@ -25,12 +25,12 @@
 //! # Scope relative to `c2pa-structured-text`
 //!
 //! `c2pa-structured-text` implements the general structured text embedding
-//! method and lists WebVTT as one comment style. This crate is the **canonical
-//! WebVTT implementation**: the general method's "prepend a comment line" rule
-//! would place the block before the `WEBVTT` signature and produce an invalid
-//! file, and the hard binding needs WebVTT-aware placement. `c2pa-structured-text`
-//! documents the WebVTT delimiter but defers correct placement and hard binding
-//! here.
+//! method; the specification covers WebVTT within that section, recommending
+//! placement immediately after the `WEBVTT` header, separated from adjacent
+//! blocks by blank lines. This crate applies that to WebVTT: the general
+//! recommendation to prepend a comment line would place the block before the
+//! `WEBVTT` signature and produce an invalid file, and the hard binding needs
+//! the block located within valid WebVTT structure.
 //!
 //! # Hard binding
 //!
@@ -70,4 +70,4 @@ pub use error::Error;
 pub use extract::{extract_manifest, ExtractionResult};
 
 #[cfg(feature = "hash")]
-pub use binding::{compute_data_hash, verify_data_hash};
+pub use binding::{compute_data_hash, verify_data_hash, verify_data_hash_with_exclusions};
