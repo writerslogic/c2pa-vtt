@@ -47,6 +47,22 @@ pub(crate) fn reject_bare_cr(text: &str) -> Result<(), Error> {
     Ok(())
 }
 
+/// Whether the text before the BEGIN delimiter on its line is the WebVTT
+/// `NOTE` keyword at column 0 followed by separating space or tab, i.e. the
+/// single-line form `NOTE -----BEGIN ...`. Leading whitespace before `NOTE` is
+/// not a WebVTT comment line.
+fn is_note_prefix(prefix: &str) -> bool {
+    prefix
+        .strip_prefix(NOTE)
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(|b| b == b' ' || b == b'\t'))
+}
+
+/// Trim exactly the whitespace the specification names for a manifest
+/// reference: U+0020, U+0009, U+000A and U+000D (not other Unicode whitespace).
+fn trim_reference(s: &str) -> &str {
+    s.trim_matches([' ', '\t', '\n', '\r'])
+}
+
 /// Locate the C2PA manifest `NOTE` block in a WebVTT file.
 ///
 /// Only a single-line `NOTE` comment carrying both delimiters is recognised;
@@ -117,8 +133,8 @@ pub fn extract_manifest(text: &str) -> Result<ExtractionResult, Error> {
         // hard-binding exclusion range (computed from begin to end) would
         // wrongly cover, letting it be tampered with undetected.
         let on_one_line = !text[after_begin..end].contains('\n');
-        if on_one_line && text[line_start..begin].trim() == NOTE {
-            let reference = text[after_begin..end].trim().to_string();
+        if on_one_line && is_note_prefix(&text[line_start..begin]) {
+            let reference = trim_reference(&text[after_begin..end]).to_string();
             if reference.is_empty() {
                 return Err(Error::EmptyReference);
             }
@@ -217,6 +233,34 @@ mod tests {
         let vtt = "WEBVTT\r\n\r\nNOTE -----BEGIN C2PA MANIFEST----- urn:x -----END C2PA MANIFEST-----\r\n\r\n";
         let r = extract_manifest(vtt).unwrap();
         assert!(vtt[r.offset..r.offset + r.length].ends_with("\r\n"));
+    }
+
+    /// Only U+0020, U+0009, U+000A and U+000D are trimmed from the reference.
+    #[test]
+    fn reference_trim_uses_only_the_four_specified_characters() {
+        let vtt = "WEBVTT\n\nNOTE -----BEGIN C2PA MANIFEST-----\t \u{a0}urn:x\u{2003} \t-----END C2PA MANIFEST-----\n";
+        assert_eq!(
+            extract_manifest(vtt).unwrap().reference,
+            "\u{a0}urn:x\u{2003}"
+        );
+    }
+
+    /// The single-line form is `NOTE` at column 0: leading whitespace before
+    /// `NOTE`, or text other than `NOTE` before the delimiter, is not a block.
+    #[test]
+    fn note_must_start_the_line() {
+        for prefix in [" NOTE ", "\tNOTE ", "XNOTE ", "NOTE", "NOTEX ", "NOTE x "] {
+            let vtt = format!(
+                "WEBVTT\n\n{prefix}-----BEGIN C2PA MANIFEST----- urn:x -----END C2PA MANIFEST-----\n"
+            );
+            assert!(
+                matches!(extract_manifest(&vtt), Err(Error::NotFound)),
+                "accepted prefix {prefix:?}"
+            );
+        }
+        let tab =
+            "WEBVTT\n\nNOTE\t-----BEGIN C2PA MANIFEST----- urn:x -----END C2PA MANIFEST-----\n";
+        assert_eq!(extract_manifest(tab).unwrap().reference, "urn:x");
     }
 
     #[test]

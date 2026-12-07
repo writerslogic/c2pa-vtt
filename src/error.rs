@@ -22,7 +22,9 @@ pub enum Error {
     /// The manifest reference could not be parsed (e.g. a malformed
     /// `data:application/c2pa;base64,...` URI).
     MalformedReference(String),
-    /// The hard-binding exclusion range extends beyond the end of the asset.
+    /// The end of a hard-binding exclusion range falls beyond the end of the
+    /// asset. The specification rejects this with
+    /// `assertion.dataHash.mismatch`.
     ExclusionOutOfRange,
 }
 
@@ -38,7 +40,7 @@ impl Error {
     /// several embedding methods can ask the same question of any of them.
     pub fn code(&self) -> Option<&'static str> {
         Some(match self {
-            Self::ExclusionOutOfRange => "assertion.dataHash.malformed",
+            Self::ExclusionOutOfRange => "assertion.dataHash.mismatch",
             Self::NotVtt
             | Self::NotFound
             | Self::MultipleManifests
@@ -107,12 +109,19 @@ mod tests {
     fn every_code_is_a_registered_identifier() {
         for e in all() {
             if let Some(code) = e.code() {
-                assert_eq!(
-                    code, "assertion.dataHash.malformed",
-                    "{e:?} invented a code"
-                );
+                assert_eq!(code, "assertion.dataHash.mismatch", "{e:?} invented a code");
             }
         }
+    }
+
+    /// 2.5 (Validate_Asset_Content): an exclusion ending beyond the end of the
+    /// asset is rejected with `assertion.dataHash.mismatch`, not `malformed`.
+    #[test]
+    fn exclusion_past_end_maps_to_mismatch() {
+        assert_eq!(
+            Error::ExclusionOutOfRange.code(),
+            Some("assertion.dataHash.mismatch")
+        );
     }
 
     #[test]

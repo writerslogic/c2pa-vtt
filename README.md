@@ -1,15 +1,22 @@
-### c2pa-vtt
+<!-- repo-header:start -->
+<img src="https://github.com/writerslogic.png?size=160" alt="c2pa-vtt logo" width="120" align="left">
 
-C2PA manifest embedding for WebVTT subtitle and caption files.
+<h1>c2pa-vtt</h1>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/c2pa-vtt/ci.yml?branch=main&label=CI)](https://github.com/writerslogic/c2pa-vtt/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/c2pa-vtt)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/c2pa-vtt) [![crates.io](https://img.shields.io/crates/v/c2pa-vtt.svg)](https://crates.io/crates/c2pa-vtt) [![License](https://img.shields.io/crates/l/c2pa-vtt.svg)](#license)
+<p><strong>C2PA manifest embedding for WebVTT subtitle and caption files</strong></p>
+
+<br clear="left">
+
+[![CI](https://img.shields.io/github/actions/workflow/status/writerslogic/c2pa-vtt/ci.yml?style=flat-square&labelColor=20232a&branch=main&label=CI)](https://github.com/writerslogic/c2pa-vtt/actions/workflows/ci.yml) [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/writerslogic/c2pa-vtt?style=flat-square&labelColor=20232a&label=OpenSSF)](https://securityscorecards.dev/viewer/?uri=github.com/writerslogic/c2pa-vtt) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/14417/badge)](https://www.bestpractices.dev/projects/14417) [![License](https://img.shields.io/github/license/writerslogic/c2pa-vtt?style=flat-square&labelColor=20232a&color=007ec6&label=license)](https://github.com/writerslogic/c2pa-vtt/blob/main/LICENSE-APACHE) [![Code of Conduct](https://img.shields.io/badge/code%20of%20conduct-Contributor%20Covenant%202.1-6a4c93?style=flat-square&labelColor=20232a)](https://github.com/writerslogic/c2pa-vtt/blob/main/CODE_OF_CONDUCT.md) [![C2PA](https://img.shields.io/badge/standard-C2PA%20related-6a4c93?style=flat-square&labelColor=20232a)](https://c2pa.org/) [![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-EA4AAA?style=flat-square&labelColor=20232a)](https://github.com/sponsors/dcondrey) <a href="https://crates.io/crates/c2pa-vtt"><img src="https://img.shields.io/crates/v/c2pa-vtt.svg?style=flat-square&labelColor=20232a&color=007ec6" alt="crates.io"></a> <a href="https://docs.rs/c2pa-vtt"><img src="https://img.shields.io/docsrs/c2pa-vtt?style=flat-square&labelColor=20232a&color=007ec6" alt="docs.rs"></a>
+[![C2PA 2.5 | Compliant](https://img.shields.io/badge/C2PA_2.5-Compliant-2ea44f?style=flat-square)](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html)
+<!-- repo-header:end -->
 
 ## Overview
 
-Embeds, extracts, and hard-binds a C2PA Manifest Store reference in [WebVTT](https://www.w3.org/TR/webvtt1/) files. The manifest is carried in a single-line `NOTE` comment using the fixed ASCII armour delimiters, placed immediately after the `WEBVTT` signature (where it survives HLS/DASH segmentation), per the C2PA [structured text embedding](https://spec.c2pa.org/specifications/specifications/2.4/specs/C2PA_Specification.html) rules.
+Embeds, extracts, and hard-binds a C2PA Manifest Store reference in [WebVTT](https://www.w3.org/TR/webvtt1/) files. The manifest is carried in a single-line `NOTE` comment using the fixed ASCII armour delimiters, placed immediately after the `WEBVTT` signature (where it survives HLS/DASH segmentation), per the C2PA [structured text embedding](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html#embedding_manifests_into_structured_text) rules.
 
 > [!NOTE]
-> **Canonical owner of WebVTT.** WebVTT is structured text per the specification, so the general [c2pa-structured-text](https://github.com/writerslogic/c2pa-structured-text) crate could embed into it via the `NOTE` comment style — but this crate owns `.vtt`. It targets the streaming-safe placement after the `WEBVTT` signature and validates the header. Use this crate for WebVTT; use `c2pa-structured-text` for other structured text.
+> **WebVTT-aware implementation.** WebVTT is structured text per the specification, so the general [c2pa-structured-text](https://github.com/writerslogic/c2pa-structured-text) crate can carry the `NOTE` comment form. This crate adds WebVTT awareness: it places the block after the `WEBVTT` signature as the specification describes for WebVTT, and validates the header. Use it for `.vtt` files; use `c2pa-structured-text` for other structured text.
 
 ```
 WEBVTT
@@ -22,20 +29,18 @@ Hello world
 
 ## Scope: this crate vs. `c2pa-structured-text`
 
-The C2PA structured text embedding section covers WebVTT as one comment style (`NOTE`), and [`c2pa-structured-text`](https://crates.io/crates/c2pa-structured-text) implements that general method. **This crate is the canonical WebVTT implementation; `c2pa-structured-text` documents the WebVTT delimiter but defers placement and hard binding here.** WebVTT needs format awareness that the general method lacks:
+The C2PA 2.5 structured text embedding section covers WebVTT: it gives the `NOTE` comment form, recommends that for files beginning with the `WEBVTT` signature the block be placed immediately after the header, separated from adjacent blocks by blank lines, and includes a WebVTT example. [`c2pa-structured-text`](https://crates.io/crates/c2pa-structured-text) implements the general method. This crate applies it to WebVTT with format awareness the general method lacks:
 
-- **Placement.** The general "prepend a comment line" rule would put the block *before* the `WEBVTT` signature and produce an invalid file. WebVTT reserves its first line, so the block goes immediately after it, with blank-line separation.
+- **Placement.** Prepending a comment line, the general recommendation, would put the block *before* the `WEBVTT` signature and produce an invalid file. WebVTT reserves its first line, so this crate places the block immediately after it, with blank-line separation, as the specification describes for WebVTT.
 - **Hard binding.** Computing and validating the `c2pa.hash.data` exclusion range requires locating the `NOTE` block within valid WebVTT structure (cues, `STYLE`/`REGION` blocks, author comments).
-
-There is no silently-overlapping second implementation: `c2pa-structured-text` points to this crate for WebVTT.
 
 ## Hard binding
 
-WebVTT is a structured text container, so its hard binding is a **byte-exact** [`c2pa.hash.data`](https://spec.c2pa.org/specifications/specifications/2.4/specs/C2PA_Specification.html) data hash carrying a **single exclusion range** that covers the manifest `NOTE` block. The hash is computed over the raw bytes of the file with that one range removed: the `WEBVTT` signature, every cue, `STYLE`/`REGION` block, and author comment is bound; only the manifest block itself is excluded.
+WebVTT is a structured text container, so its hard binding is a **byte-exact** [`c2pa.hash.data`](https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html#structured_text_hard_binding) data hash carrying a **single exclusion range** that covers the manifest `NOTE` block. The hash is computed over the raw bytes of the file with that one range removed: the `WEBVTT` signature, every cue, `STYLE`/`REGION` block, and author comment is bound; only the manifest block itself is excluded.
 
 - **No normalization.** Unlike the unstructured-text (Unicode Variation Selector) method, structured text hashing applies no Unicode normalization. The file is byte-stable on disk and the ASCII delimiters make the excluded range unambiguous; applying NFC would create false mismatches for legitimate NFD content in cue text.
 - **Line terminators.** LF or CRLF only; the file's convention is preserved and bare CR is not supported (per the spec).
-- **Exclusion range.** `[offset, offset + length)` of the `NOTE` line including its trailing terminator — exactly the value returned by [`data_hash_exclusion`] and the `offset`/`length` on [`extract_manifest`].
+- **Exclusion range.** [`data_hash_exclusion`] returns the single range for the block. When the block is followed by further content, it is the `NOTE` line including its trailing terminator, `[offset, offset + length)` as reported by [`extract_manifest`]. When the block is the last thing in the file, it starts at the newline preceding the block (for CRLF, at its CR) and runs to the end of the file, per the specification's end-of-file rule. `verify_data_hash_with_exclusions` also checks that an assertion's `exclusions` list is exactly that one range.
 
 A byte-exact hard binding is therefore feasible and implemented here. It is fragile under re-encoding that changes bytes outside the manifest block (line-ending conversion, BOM insertion, trailing-whitespace edits) — inherent to any hard binding over a text container. For robustness against such transformations, pair it with a soft binding from [`c2pa-text-binding`](https://crates.io/crates/c2pa-text-binding).
 
