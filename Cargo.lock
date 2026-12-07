@@ -380,7 +380,7 @@ checksum = "14f964957cdd258ce95dbea1162489522c22c327897e51a4cbc78a77990b49c1"
 
 [[package]]
 name = "c2pa-vtt"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "c2pa",
  "c2pa-structured-text",
